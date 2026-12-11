@@ -9,8 +9,6 @@ import { firstDenylistMatch } from "./matchGlob.js";
  * @param {Array<{ filename: string, previousFilename?: string, additions: number, deletions: number, binary?: boolean }>} input.files
  * @param {string} input.baseRef
  * @param {boolean} input.draft
- * @param {boolean} input.fork
- * @param {string} [input.title]
  * @param {object} policy Normalized policy from parsePolicy.
  */
 export function classify(input, policy) {
@@ -23,14 +21,10 @@ export function classify(input, policy) {
     reason,
     files: summary.files,
     lines: summary.lines,
-    areas: summary.areas,
+    services: summary.services,
     limits,
     rule: null,
   });
-
-  if (input.fork === true && policy.allowFork !== true) {
-    return deny("Pull request comes from a fork.");
-  }
 
   if (!Array.isArray(policy.bases) || !policy.bases.includes(input.baseRef)) {
     const allowed = Array.isArray(policy.bases) ? policy.bases.join(", ") : "";
@@ -39,22 +33,6 @@ export function classify(input, policy) {
 
   if (input.draft === true && policy.allowDraft !== true) {
     return deny("Pull request is a draft.");
-  }
-
-  if (policy.title?.enabled === true) {
-    const pattern = policy.title.pattern;
-    if (typeof pattern !== "string" || pattern.length === 0) {
-      throw new TypeError("policy.title.pattern must be a non-empty string when title checks are enabled");
-    }
-    let expression;
-    try {
-      expression = new RegExp(pattern);
-    } catch (error) {
-      throw new TypeError(`policy.title.pattern is invalid: ${error.message}`);
-    }
-    if (!expression.test(input.title ?? "")) {
-      return deny(`Title does not match \`${pattern}\`.`);
-    }
   }
 
   if (!Array.isArray(policy.denylist)) throw new TypeError("policy.denylist must be an array");
@@ -86,9 +64,9 @@ export function classify(input, policy) {
   if (summary.lines > limits.maxLines) {
     return deny(`Changed ${summary.lines} lines, above the maximum of ${limits.maxLines}.`);
   }
-  if (summary.areas.length > limits.maxTopLevelAreas) {
+  if (summary.services.length > limits.maxServices) {
     return deny(
-      `Touches ${summary.areas.length} top-level areas (${summary.areas.join(", ")}), above the maximum of ${limits.maxTopLevelAreas}.`,
+      `Touches ${summary.services.length} services (${summary.services.join(", ")}), above the maximum of ${limits.maxServices}.`,
     );
   }
 
@@ -97,7 +75,7 @@ export function classify(input, policy) {
     reason: null,
     files: summary.files,
     lines: summary.lines,
-    areas: summary.areas,
+    services: summary.services,
     limits,
     rule: approvalRule(limits, input.baseRef),
   };
@@ -121,8 +99,8 @@ export function parseNumstat(text) {
 }
 
 function approvalRule(limits, baseRef) {
-  const areaLabel = limits.maxTopLevelAreas === 1 ? "top-level area" : "top-level areas";
-  return `within low-complexity thresholds on base ${baseRef}: at most ${limits.maxFiles} files, ${limits.maxLines} lines, and ${limits.maxTopLevelAreas} ${areaLabel}, and no denylisted path`;
+  const serviceLabel = limits.maxServices === 1 ? "service" : "services";
+  return `within low-complexity thresholds on base ${baseRef}: at most ${limits.maxFiles} files, ${limits.maxLines} lines, and ${limits.maxServices} ${serviceLabel}, and no denylisted path`;
 }
 
 function readLimits(policy) {
@@ -131,7 +109,7 @@ function readLimits(policy) {
     !limits ||
     !Number.isInteger(limits.maxFiles) ||
     !Number.isInteger(limits.maxLines) ||
-    !Number.isInteger(limits.maxTopLevelAreas)
+    !Number.isInteger(limits.maxServices)
   ) {
     throw new TypeError("policy.thresholds are incomplete");
   }
@@ -140,14 +118,14 @@ function readLimits(policy) {
 
 function summarize(files) {
   let lines = 0;
-  const areas = new Set();
+  const services = new Set();
   for (const file of files) {
     if (typeof file.filename !== "string" || file.filename.length === 0) {
       throw new TypeError("Each file needs a filename");
     }
-    areas.add(topLevelArea(file.filename));
+    services.add(serviceName(file.filename));
     if (typeof file.previousFilename === "string" && file.previousFilename.length > 0) {
-      areas.add(topLevelArea(file.previousFilename));
+      services.add(serviceName(file.previousFilename));
     }
     if (file.binary === true) continue;
     if (
@@ -160,10 +138,10 @@ function summarize(files) {
     }
     lines += file.additions + file.deletions;
   }
-  return { files: files.length, lines, areas: [...areas].sort() };
+  return { files: files.length, lines, services: [...services].sort() };
 }
 
-function topLevelArea(filename) {
+function serviceName(filename) {
   const slash = filename.indexOf("/");
   if (slash === -1) return filename;
   return filename.slice(0, slash);

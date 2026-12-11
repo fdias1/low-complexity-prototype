@@ -10,15 +10,13 @@
     ]
   },
   "headPolicy": {
-    "thresholds": { "maxFiles": 10, "maxLines": 200, "maxTopLevelAreas": 1 },
+    "thresholds": { "maxFiles": 10, "maxLines": 200, "maxServices": 1 },
     "bases": ["staging"],
     "allowDraft": false,
-    "allowFork": false,
-    "title": { "enabled": false, "pattern": "^[TAS-\\d+]" },
     "denylist": []
   },
   "expect": {
     "approve": false,
-    "reason": "Path `.github/low-complexity-policy.yml` matches denylist pattern `.github/low-complexity-policy.yml`."
+    "reason": "Path `.github/low-complexity-policy.yml` matches denylist pattern `.github/**`."
   }
 }

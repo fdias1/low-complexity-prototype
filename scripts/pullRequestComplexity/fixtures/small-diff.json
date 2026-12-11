@@ -1,5 +1,5 @@
 {
-  "name": "small diff in one area",
+  "name": "small diff in one service",
   "input": {
     "baseRef": "staging",
     "draft": false,
@@ -13,6 +13,6 @@
     "approve": true,
     "files": 1,
     "lines": 14,
-    "areas": ["docs"]
+    "services": ["docs"]
   }
 }
