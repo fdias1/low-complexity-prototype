@@ -1,0 +1,18 @@
+{
+  "name": "two services",
+  "input": {
+    "baseRef": "staging",
+    "draft": false,
+    "fork": false,
+    "title": "Update client and core",
+    "files": [
+      { "filename": "client/a.ts", "additions": 3, "deletions": 0 },
+      { "filename": "core/b.ts", "additions": 4, "deletions": 1 }
+    ]
+  },
+  "expect": {
+    "approve": false,
+    "reason": "Touches 2 services (client, core), above the maximum of 1.",
+    "services": ["client", "core"]
+  }
+}

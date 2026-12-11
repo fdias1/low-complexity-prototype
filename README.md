@@ -10,19 +10,20 @@ The app is only an identity. Classification lives in this repository. The workfl
 
 From `.github/low-complexity-policy.yml` on the base branch:
 
-- At most 10 files.
-- At most 200 lines, counting additions and deletions together.
-- At most one top-level area. The area is the first path segment: `docs/a.md` and `docs/b.md` are one area; `docs/a.md` and `src/b.js` are two. A file at the repository root is its own area.
 - Base `staging` only.
-- Not a draft and not from a fork.
+- Not a draft.
+- At most 10 files. A rename counts as one file.
+- At most 200 lines, counting additions and deletions together.
+- At most one service, the first path segment. `client/a.ts` and `client/b.ts` are one service. `client/a.ts` and `core/b.ts` are two. A file at the repository root is its own service.
+- The `test` check on the head commit has succeeded.
 
 These paths always need a human review, whatever the size:
 
-- `.github/**`, `infrastructure/**`, `security/**`, Dockerfiles, Terraform, and this workflow
-- `package.json`, `yarn.lock`, `pyproject.toml`, `poetry.lock`, `requirements*.txt`
-- auth, permission, session, secrets, `.env*`, migrations, and schema
-
-The title pattern `^[TAS-\d+]` is stored and **disabled**. This prototype does not use Notion.
+- `.github/**`
+- `infrastructure/**` and `security/**`
+- Dockerfiles and Terraform (`*.tf`, `*.tfvars`)
+- `package.json`, `yarn.lock`, `pyproject.toml`, `poetry.lock`
+- `secrets/**`, `secrets.*`, `.env`, and `.env.*`
 
 ## What this does not do
 

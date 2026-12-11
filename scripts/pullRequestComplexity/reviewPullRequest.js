@@ -127,7 +127,7 @@ async function main() {
       reason: decision.reason,
       files: decision.files,
       lines: decision.lines,
-      areas: decision.areas,
+      services: decision.services,
     }),
   );
 

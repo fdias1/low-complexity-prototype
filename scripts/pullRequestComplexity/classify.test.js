@@ -15,7 +15,7 @@ const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const fixtureNames = [
   "small-diff.json",
   "lockfile.json",
-  "two-areas.json",
+  "two-services.json",
   "policy-changed.json",
   "wrong-base.json",
 ];
@@ -28,7 +28,7 @@ for (const fixtureName of fixtureNames) {
     if (fixture.expect.reason) assert.equal(verdict.reason, fixture.expect.reason);
     if (fixture.expect.files != null) assert.equal(verdict.files, fixture.expect.files);
     if (fixture.expect.lines != null) assert.equal(verdict.lines, fixture.expect.lines);
-    if (fixture.expect.areas) assert.deepEqual(verdict.areas, fixture.expect.areas);
+    if (fixture.expect.services) assert.deepEqual(verdict.services, fixture.expect.services);
     if (fixture.expect.approve) {
       assert.match(verdict.rule, new RegExp(`base ${fixture.input.baseRef}`));
       assert.match(verdict.rule, new RegExp(`${policy.thresholds.maxFiles} files`));
@@ -36,7 +36,7 @@ for (const fixtureName of fixtureNames) {
       const comment = formatDecision(verdict);
       assert.match(comment, new RegExp(`Files: ${verdict.files}`));
       assert.match(comment, new RegExp(`Lines: ${verdict.lines}`));
-      assert.match(comment, new RegExp(verdict.areas[0]));
+      assert.match(comment, new RegExp(verdict.services[0]));
       assert.match(comment, new RegExp(escapeRegExp(verdict.rule)));
     }
     if (fixture.headPolicy) {
@@ -47,14 +47,24 @@ for (const fixtureName of fixtureNames) {
   });
 }
 
-test("two files in the same top-level area stay eligible", () => {
+test("two files in the same service stay eligible", () => {
   const verdict = classify(pull([
-    { filename: "docs/a.md", additions: 1, deletions: 0 },
-    { filename: "docs/b.md", additions: 2, deletions: 0 },
+    { filename: "client/a.ts", additions: 1, deletions: 0 },
+    { filename: "client/b.ts", additions: 2, deletions: 0 },
   ]), policy);
   assert.equal(verdict.approve, true);
-  assert.deepEqual(verdict.areas, ["docs"]);
+  assert.deepEqual(verdict.services, ["client"]);
   assert.equal(verdict.lines, 3);
+});
+
+test("a file at the repository root counts as its own service", () => {
+  const verdict = classify(pull([
+    { filename: "client/a.ts", additions: 1, deletions: 0 },
+    { filename: "README.md", additions: 1, deletions: 0 },
+  ]), policy);
+  assert.equal(verdict.approve, false);
+  assert.deepEqual(verdict.services, ["README.md", "client"]);
+  assert.match(verdict.reason, /2 services/);
 });
 
 test("file and line thresholds use the sum of additions and deletions", () => {
@@ -76,11 +86,10 @@ test("file and line thresholds use the sum of additions and deletions", () => {
   assert.match(over.reason, /201 lines/);
 });
 
-test("drafts, forks, and a renamed lockfile are rejected", () => {
-  assert.equal(classify({ ...pull([{ filename: "docs/a.md", additions: 1, deletions: 0 }]), draft: true }, policy).reason, "Pull request is a draft.");
-  assert.equal(classify({ ...pull([{ filename: "docs/a.md", additions: 1, deletions: 0 }]), fork: true }, policy).reason, "Pull request comes from a fork.");
+test("drafts and a renamed lockfile are rejected", () => {
+  assert.equal(classify({ ...pull([{ filename: "client/a.ts", additions: 1, deletions: 0 }]), draft: true }, policy).reason, "Pull request is a draft.");
   const renamed = classify(pull([{
-    filename: "docs/notes.md",
+    filename: "client/notes.md",
     previousFilename: "yarn.lock",
     additions: 1,
     deletions: 1,
@@ -90,20 +99,36 @@ test("drafts, forks, and a renamed lockfile are rejected", () => {
   assert.match(renamed.reason, /denylist/);
 });
 
-test("dockerfiles, env files, and manifests are denylisted", () => {
-  for (const filename of ["services/api/Dockerfile", "Dockerfile.dev", ".env.local", "app/package.json", "requirements-dev.txt", "db/migrations/001_init.sql", "prisma/schema.prisma"]) {
+test("dockerfiles, env files, secrets, and manifests are denylisted", () => {
+  for (const filename of [
+    "services/api/Dockerfile",
+    "Dockerfile.dev",
+    "dockerfile",
+    ".env.local",
+    "app/package.json",
+    "app/yarn.lock",
+    "app/pyproject.toml",
+    "app/poetry.lock",
+    "secrets/api-key",
+    "secrets.txt",
+    "infrastructure/main.tf",
+    "security/policy.yml",
+    ".github/workflows/autoApproveLowComplexity.yml",
+  ]) {
     const verdict = classify(pull([{ filename, additions: 1, deletions: 0 }]), policy);
     assert.equal(verdict.approve, false, filename);
     assert.match(verdict.reason, /denylist/);
   }
 });
 
-test("the title pattern is off unless the policy enables it", () => {
-  const docs = pull([{ filename: "docs/a.md", additions: 1, deletions: 0 }]);
-  assert.equal(classify({ ...docs, title: "Update docs" }, policy).approve, true);
-  const enabled = { ...policy, title: { enabled: true, pattern: policy.title.pattern } };
-  assert.equal(classify({ ...docs, title: "Update docs" }, enabled).approve, false);
-  assert.equal(classify({ ...docs, title: "T" }, enabled).approve, true);
+test("auth, migrations, schema, and requirements are not an immediate veto", () => {
+  const verdict = classify(pull([
+    { filename: "client/auth.ts", additions: 1, deletions: 0 },
+    { filename: "client/schema.prisma", additions: 1, deletions: 0 },
+    { filename: "client/requirements.txt", additions: 1, deletions: 0 },
+  ]), policy);
+  assert.equal(verdict.approve, true);
+  assert.deepEqual(verdict.services, ["client"]);
 });
 
 test("binary numstat is not approved", () => {
