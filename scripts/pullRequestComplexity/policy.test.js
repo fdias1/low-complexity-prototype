@@ -9,31 +9,30 @@ import { loadPolicyFile, parsePolicy, parseSimpleYaml } from "./parsePolicy.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const policy = loadPolicyFile(join(root, ".github/low-complexity-policy.yml"));
 
-test("the prototype policy keeps the initial thresholds and leaves the title rule off", () => {
+test("the prototype policy keeps the simplified thresholds", () => {
   assert.equal(policy.thresholds.maxFiles, 10);
   assert.equal(policy.thresholds.maxLines, 200);
-  assert.equal(policy.thresholds.maxTopLevelAreas, 1);
+  assert.equal(policy.thresholds.maxServices, 1);
   assert.deepEqual(policy.bases, ["staging"]);
   assert.equal(policy.allowDraft, false);
-  assert.equal(policy.allowFork, false);
-  assert.equal(policy.title.enabled, false);
-  assert.equal(policy.title.pattern, "^[TAS-\\d+]");
   assert.equal(policy.label, "low-complexity");
   assert.deepEqual(policy.requiredChecks, ["test"]);
   assert.equal(policy.reviewerLogin, "low-complexity-prototype[bot]");
+  assert.equal(policy.denylist.includes("**/requirements*.txt"), false);
+  assert.equal(policy.denylist.includes("**/auth/**"), false);
 });
 
 test("the workflow, the policy, and a nested lockfile are denylisted", () => {
   assert.equal(
     firstDenylistMatch(".github/workflows/autoApproveLowComplexity.yml", policy.denylist),
-    ".github/workflows/autoApproveLowComplexity.yml",
+    ".github/**",
   );
   assert.equal(
     firstDenylistMatch(".github/low-complexity-policy.yml", policy.denylist),
-    ".github/low-complexity-policy.yml",
+    ".github/**",
   );
   assert.equal(firstDenylistMatch("packages/app/yarn.lock", policy.denylist), "**/yarn.lock");
-  assert.equal(firstDenylistMatch("docs/a.md", policy.denylist), null);
+  assert.equal(firstDenylistMatch("client/a.ts", policy.denylist), null);
 });
 
 test("globs treat the first segment and a nested file differently", () => {
@@ -43,9 +42,8 @@ test("globs treat the first segment and a nested file differently", () => {
   assert.equal(matchGlob("**/Dockerfile", "services/api/Dockerfile"), true);
   assert.equal(matchGlob("**/Dockerfile.*", "Dockerfile.dev"), true);
   assert.equal(matchGlob("**/Dockerfile.*", "Dockerfile"), false);
-  assert.equal(matchGlob("**/requirements*.txt", "requirements.txt"), true);
-  assert.equal(matchGlob("**/requirements*.txt", "apps/api/requirements-dev.txt"), true);
   assert.equal(matchGlob("**/*.tf", "infrastructure/main.tf"), true);
+  assert.equal(matchGlob("**/*.tfvars", "prod.tfvars"), true);
   assert.equal(matchGlob("**/.env", ".env"), true);
   assert.equal(matchGlob("**/.env", ".env.local"), false);
   assert.equal(matchGlob("**/.env.*", "apps/web/.env.local"), true);
@@ -68,19 +66,17 @@ items:
   assert.deepEqual(parsed.items, ["a/**", "b"]);
 });
 
-test("a policy with a bad title pattern fails closed", () => {
+test("an unknown policy field fails closed", () => {
   assert.throws(() => parsePolicy(`
 thresholds:
   maxFiles: 10
   maxLines: 200
-  maxTopLevelAreas: 1
+  maxServices: 1
 bases:
   - staging
 allowDraft: false
-allowFork: false
 title:
   enabled: false
-  pattern: "("
 reviewerLogin: low-complexity-prototype[bot]
 label: low-complexity
 requiredChecks:
@@ -88,5 +84,5 @@ requiredChecks:
 requiredCheckTimeoutSeconds: 60
 denylist:
   - ".github/**"
-`), /regular expression/);
+`), /Unknown policy field title/);
 });

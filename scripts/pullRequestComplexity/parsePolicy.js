@@ -8,8 +8,6 @@ const TOP_LEVEL_FIELDS = new Set([
   "thresholds",
   "bases",
   "allowDraft",
-  "allowFork",
-  "title",
   "reviewerLogin",
   "label",
   "requiredChecks",
@@ -17,8 +15,7 @@ const TOP_LEVEL_FIELDS = new Set([
   "denylist",
 ]);
 
-const THRESHOLD_FIELDS = new Set(["maxFiles", "maxLines", "maxTopLevelAreas"]);
-const TITLE_FIELDS = new Set(["enabled", "pattern"]);
+const THRESHOLD_FIELDS = new Set(["maxFiles", "maxLines", "maxServices"]);
 
 export function parseSimpleYaml(source) {
   const lines = preprocess(source);
@@ -47,27 +44,14 @@ export function parsePolicy(source) {
     if (!THRESHOLD_FIELDS.has(key)) throw new Error(`Unknown policy field thresholds.${key}`);
   }
 
-  const title = raw.title ?? {};
-  if (title === null || typeof title !== "object" || Array.isArray(title)) {
-    throw new Error("Policy field title must be a mapping");
-  }
-  for (const key of Object.keys(title)) {
-    if (!TITLE_FIELDS.has(key)) throw new Error(`Unknown policy field title.${key}`);
-  }
-
   const policy = {
     thresholds: {
       maxFiles: requiredInteger(thresholds.maxFiles, "thresholds.maxFiles"),
       maxLines: requiredInteger(thresholds.maxLines, "thresholds.maxLines"),
-      maxTopLevelAreas: requiredInteger(thresholds.maxTopLevelAreas, "thresholds.maxTopLevelAreas"),
+      maxServices: requiredInteger(thresholds.maxServices, "thresholds.maxServices"),
     },
     bases: requiredStringArray(raw.bases, "bases"),
     allowDraft: requiredBoolean(raw.allowDraft, "allowDraft"),
-    allowFork: requiredBoolean(raw.allowFork, "allowFork"),
-    title: {
-      enabled: requiredBoolean(title.enabled, "title.enabled"),
-      pattern: requiredString(title.pattern, "title.pattern"),
-    },
     reviewerLogin: requiredString(raw.reviewerLogin, "reviewerLogin"),
     label: requiredString(raw.label, "label"),
     requiredChecks: requiredStringArray(raw.requiredChecks, "requiredChecks"),
@@ -81,12 +65,6 @@ export function parsePolicy(source) {
   if (policy.bases.length === 0) throw new Error("Policy field bases must not be empty");
   if (policy.requiredCheckTimeoutSeconds < 1) {
     throw new Error("Policy field requiredCheckTimeoutSeconds must be at least 1");
-  }
-
-  try {
-    RegExp(policy.title.pattern);
-  } catch (error) {
-    throw new Error(`Policy title.pattern is not a valid regular expression: ${error.message}`);
   }
 
   return policy;
