@@ -1,0 +1,24 @@
+{
+  "name": "policy changed on the head",
+  "input": {
+    "baseRef": "staging",
+    "draft": false,
+    "fork": false,
+    "title": "Relax the denylist",
+    "files": [
+      { "filename": ".github/low-complexity-policy.yml", "additions": 1, "deletions": 1 }
+    ]
+  },
+  "headPolicy": {
+    "thresholds": { "maxFiles": 10, "maxLines": 200, "maxTopLevelAreas": 1 },
+    "bases": ["staging"],
+    "allowDraft": false,
+    "allowFork": false,
+    "title": { "enabled": false, "pattern": "^[TAS-\\d+]" },
+    "denylist": []
+  },
+  "expect": {
+    "approve": false,
+    "reason": "Path `.github/low-complexity-policy.yml` matches denylist pattern `.github/low-complexity-policy.yml`."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "small diff in one area",
+  "input": {
+    "baseRef": "staging",
+    "draft": false,
+    "fork": false,
+    "title": "Clarify the prototype scope",
+    "files": [
+      { "filename": "docs/scope.md", "additions": 12, "deletions": 2 }
+    ]
+  },
+  "expect": {
+    "approve": true,
+    "files": 1,
+    "lines": 14,
+    "areas": ["docs"]
+  }
+}

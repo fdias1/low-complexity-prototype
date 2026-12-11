@@ -1,0 +1,16 @@
+{
+  "name": "lockfile always needs a human review",
+  "input": {
+    "baseRef": "staging",
+    "draft": false,
+    "fork": false,
+    "title": "Refresh the lockfile",
+    "files": [
+      { "filename": "yarn.lock", "additions": 4, "deletions": 1 }
+    ]
+  },
+  "expect": {
+    "approve": false,
+    "reason": "Path `yarn.lock` matches denylist pattern `**/yarn.lock`."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "two top-level areas",
+  "input": {
+    "baseRef": "staging",
+    "draft": false,
+    "fork": false,
+    "title": "Update docs and source",
+    "files": [
+      { "filename": "docs/a.md", "additions": 3, "deletions": 0 },
+      { "filename": "src/b.js", "additions": 4, "deletions": 1 }
+    ]
+  },
+  "expect": {
+    "approve": false,
+    "reason": "Touches 2 top-level areas (docs, src), above the maximum of 1."
+  }
+}

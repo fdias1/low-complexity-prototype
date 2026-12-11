@@ -1,0 +1,141 @@
+name: Auto-approve low-complexity pull requests
+
+# No branches filter: a pull request that leaves staging must still run so the
+# app can dismiss the approval it posted earlier. pull_request_target is not
+# used. Checkout is always the base SHA, never the pull request head.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened, edited]
+
+# GITHUB_TOKEN stays read-only. Reviews, comments, and labels use the app token.
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+concurrency:
+  group: low-complexity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Run classifier tests
+        run: node --test 'scripts/pullRequestComplexity/**/*.test.js'
+
+  review:
+    name: review
+    needs: [test]
+    if: ${{ always() && (needs.test.result == 'success' || needs.test.result == 'failure') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Require app credentials
+        env:
+          APP_ID: ${{ secrets.LOW_COMPLEXITY_APP_ID }}
+          APP_KEY: ${{ secrets.LOW_COMPLEXITY_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
+            echo "Set Actions secrets LOW_COMPLEXITY_APP_ID and LOW_COMPLEXITY_APP_PRIVATE_KEY."
+            exit 1
+          fi
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.LOW_COMPLEXITY_APP_ID }}
+          private-key: ${{ secrets.LOW_COMPLEXITY_APP_PRIVATE_KEY }}
+          permission-metadata: read
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Review the pull request
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          ACTIONS_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TESTS_PASSED: ${{ needs.test.result == 'success' }}
+          CURRENT_JOB: review
+          POLICY_PATH: .github/low-complexity-policy.yml
+        run: node scripts/pullRequestComplexity/reviewPullRequest.js
+
+  withdraw:
+    name: withdraw
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref != 'staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Require app credentials
+        env:
+          APP_ID: ${{ secrets.LOW_COMPLEXITY_APP_ID }}
+          APP_KEY: ${{ secrets.LOW_COMPLEXITY_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
+            echo "Set Actions secrets LOW_COMPLEXITY_APP_ID and LOW_COMPLEXITY_APP_PRIVATE_KEY."
+            exit 1
+          fi
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.LOW_COMPLEXITY_APP_ID }}
+          private-key: ${{ secrets.LOW_COMPLEXITY_APP_PRIVATE_KEY }}
+          permission-metadata: read
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Withdraw an approval when the base is not staging
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          ACTIONS_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WITHDRAW_ONLY: "true"
+          CURRENT_JOB: withdraw
+          POLICY_PATH: .github/low-complexity-policy.yml
+        run: node scripts/pullRequestComplexity/reviewPullRequest.js

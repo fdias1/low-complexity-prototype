@@ -1,0 +1,75 @@
+# Low-complexity auto-approval policy.
+# Loaded from the pull request base branch. A change to this file is denylisted.
+# Indentation is two spaces. Comments must be full-line.
+
+thresholds:
+  maxFiles: 10
+  maxLines: 200
+  maxTopLevelAreas: 1
+
+bases:
+  - staging
+
+allowDraft: false
+allowFork: false
+
+# Disabled here. judicious enables a title match against this expression.
+title:
+  enabled: false
+  pattern: '^[TAS-\d+]'
+
+reviewerLogin: low-complexity-prototype[bot]
+label: low-complexity
+
+# Status checks that must succeed before approval.
+# This prototype publishes a job named test.
+# judicious will list test and validatePullRequestTitle.
+requiredChecks:
+  - test
+
+requiredCheckTimeoutSeconds: 600
+
+denylist:
+  - ".github/workflows/autoApproveLowComplexity.yml"
+  - ".github/low-complexity-policy.yml"
+  - ".github/**"
+  - "infrastructure"
+  - "infrastructure/**"
+  - "security"
+  - "security/**"
+  - "**/Dockerfile"
+  - "**/Dockerfile.*"
+  - "**/dockerfile"
+  - "**/dockerfile.*"
+  - "**/*.tf"
+  - "**/*.tfvars"
+  - "**/package.json"
+  - "**/yarn.lock"
+  - "**/pyproject.toml"
+  - "**/poetry.lock"
+  - "**/requirements*.txt"
+  - "**/auth/**"
+  - "**/auth.*"
+  - "**/authentication/**"
+  - "**/authentication.*"
+  - "**/permission/**"
+  - "**/permission.*"
+  - "**/permissions/**"
+  - "**/permissions.*"
+  - "**/session/**"
+  - "**/session.*"
+  - "**/sessions/**"
+  - "**/secrets/**"
+  - "**/secrets.*"
+  - "**/.env"
+  - "**/.env.*"
+  - "**/migrations/**"
+  - "**/migration/**"
+  - "**/*.migration.*"
+  - "**/*_migration.*"
+  - "**/*-migration.*"
+  - "**/schema"
+  - "**/schema.*"
+  - "**/*.schema"
+  - "**/*.schema.*"
+  - "**/schemas/**"

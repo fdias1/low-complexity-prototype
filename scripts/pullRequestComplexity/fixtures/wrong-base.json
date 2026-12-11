@@ -1,0 +1,16 @@
+{
+  "name": "base other than staging",
+  "input": {
+    "baseRef": "main",
+    "draft": false,
+    "fork": false,
+    "title": "Document the prototype",
+    "files": [
+      { "filename": "docs/a.md", "additions": 1, "deletions": 0 }
+    ]
+  },
+  "expect": {
+    "approve": false,
+    "reason": "Base `main` is not an allowed base (staging)."
+  }
+}
