@@ -1,3 +1,5 @@
+## test if it works
+
 # Low-complexity pull request prototype
 
 Open pull requests against `staging`. This repository approves a small pull request as the GitHub App `low-complexity-prototype`. It does not merge.
@@ -53,9 +55,9 @@ Create the app on the personal account. Do not reuse it for any other repository
 
 Actions secrets, repository scope:
 
-| Name | Value |
-| --- | --- |
-| `LOW_COMPLEXITY_APP_ID` | The app's numeric ID |
+| Name                             | Value                                            |
+| -------------------------------- | ------------------------------------------------ |
+| `LOW_COMPLEXITY_APP_ID`          | The app's numeric ID                             |
 | `LOW_COMPLEXITY_APP_PRIVATE_KEY` | The whole PEM, including the BEGIN and END lines |
 
 ## Try it
